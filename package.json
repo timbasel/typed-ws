@@ -19,7 +19,7 @@
     }
   },
   "scripts": {
-    "dev": "pnpm run build && node example/index.ts",
+    "dev": "pnpm run build && node example/main.ts",
     "build": "tsc",
     "format": "oxfmt .",
     "lint": "oxlint .",
