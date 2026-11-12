@@ -1,5 +1,6 @@
-import * as WS from "ws";
-import { TypedWebSocket, TypedWebSocketList } from "../src";
+import WebSocket, { WebSocketServer } from "ws";
+
+import { TypedWebSocket, TypedWebSocketList } from "../dist/index.js";
 
 interface Events {
   foo: (name: string) => void;
@@ -11,11 +12,11 @@ async function sleep(ms: number): Promise<void> {
 }
 
 async function server(): Promise<void> {
-  const wss = new WS.Server({
+  const wss = new WebSocketServer({
     port: 8080,
   });
 
-  wss.on("connection", async (ws: WebSocket) => {
+  wss.on("connection", async (ws) => {
     const tws = new TypedWebSocket<Events>(ws);
     tws.on("foo", (name: string) => {
       console.log(`Hello ${name}`);
@@ -29,13 +30,12 @@ async function server(): Promise<void> {
 }
 
 async function client(): Promise<void> {
-  const ws = new WS("ws://localhost:8080/");
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tws = new TypedWebSocket<Events>(ws as any);
+  const ws = new WebSocket("ws://localhost:8080/");
+  const tws = new TypedWebSocket<Events>(ws);
 
   const twsl = new TypedWebSocketList<Events>(
     tws,
-    new TypedWebSocket<Events>(new WS("ws://localhost:8080"))
+    new TypedWebSocket<Events>(new WebSocket("ws://localhost:8080")),
   );
 
   await twsl.open();

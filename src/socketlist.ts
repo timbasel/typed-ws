@@ -1,22 +1,17 @@
-import TypedWebSocket from "./socket";
+import TypedWebSocket from "./socket.js";
 
-import { EventArgumentTypes, EventListener } from "./types";
+import type { EventArgumentTypes, EventListener } from "./types.js";
 
-export class TypedWebSocketList<
-  TReceiveEvents,
-  TSendEvents = TReceiveEvents
-> extends Array<TypedWebSocket<TReceiveEvents, TSendEvents>> {
-  public constructor(
-    ...items: Array<TypedWebSocket<TReceiveEvents, TSendEvents>>
-  ) {
+export class TypedWebSocketList<TReceiveEvents, TSendEvents = TReceiveEvents> extends Array<
+  TypedWebSocket<TReceiveEvents, TSendEvents>
+> {
+  public constructor(...items: Array<TypedWebSocket<TReceiveEvents, TSendEvents>>) {
     super(...items);
     Object.setPrototypeOf(this, Object.create(TypedWebSocketList.prototype));
   }
 
   public async open(): Promise<void> {
-    for (let i = 0; i < this.length; i++) {
-      await this[i].open();
-    }
+    await Promise.all(this.map((socket) => socket.open()));
   }
 
   public close(): void {
@@ -27,7 +22,7 @@ export class TypedWebSocketList<
 
   public remove<TEvent extends keyof TReceiveEvents>(
     event: TEvent,
-    listener: EventListener<TReceiveEvents[TEvent]>
+    listener: EventListener<TReceiveEvents[TEvent]>,
   ): void {
     for (let i = 0; i < this.length; i++) {
       this[i].remove(event, listener);
@@ -42,7 +37,7 @@ export class TypedWebSocketList<
 
   public on<TEvent extends keyof TReceiveEvents>(
     event: TEvent,
-    listener: EventListener<TReceiveEvents[TEvent]>
+    listener: EventListener<TReceiveEvents[TEvent]>,
   ): void {
     for (let i = 0; i < this.length; i++) {
       this[i].on(event, listener);
@@ -60,7 +55,7 @@ export class TypedWebSocketList<
 
   public async receive<TEvent extends keyof TReceiveEvents>(
     event: TEvent | Array<TEvent>,
-    timeout?: number
+    timeout?: number,
   ): Promise<keyof TReceiveEvents> {
     const events = event instanceof Array ? event : [event];
     const promise = new Promise<keyof TReceiveEvents>((resolve, reject) => {
