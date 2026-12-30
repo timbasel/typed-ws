@@ -57,13 +57,13 @@ export class TypedWebSocketList<TReceiveEvents, TSendEvents = TReceiveEvents> ex
     event: TEvent | Array<TEvent>,
     timeout?: number,
   ): Promise<keyof TReceiveEvents> {
-    const events = event instanceof Array ? event : [event];
+    const events = event instanceof Array ? [...event] : [event];
     const promise = new Promise<keyof TReceiveEvents>((resolve, reject) => {
       for (let i = 0; i < this.length; i++) {
         this[i]
           .receive(events, timeout)
           .then((event) => {
-            this.forEach((socket) => socket.received(events));
+            this.forEach((socket) => socket.received(events, true, event));
             resolve(event);
           })
           .catch(() => {
