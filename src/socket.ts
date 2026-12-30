@@ -58,10 +58,9 @@ export class TypedWebSocket<TReceiveEvents, TSendEvents = TReceiveEvents> {
         this.listeners.splice(index, 1);
       }
     });
-    this.receivers.forEach(({ events, promise }, index) => {
-      if (events.includes(messageEvent)) {
+    this.receivers.forEach(({ events, promise }) => {
+      if (messageEvent != null && (events.length === 0 || events.includes(messageEvent))) {
         promise.resolve(messageEvent);
-        this.receivers.splice(index, 1);
       }
     });
   }
@@ -153,23 +152,34 @@ export class TypedWebSocket<TReceiveEvents, TSendEvents = TReceiveEvents> {
     timeout = 10000,
   ): Promise<keyof TReceiveEvents> {
     const events = event instanceof Array ? event : [event];
+    let timer: ReturnType<typeof setTimeout>;
+    let receiver: PromiseReceiver<keyof TReceiveEvents>;
     const promise = new Promise<keyof TReceiveEvents>((resolve, reject) => {
-      this.receivers.push({ events, promise: { resolve, reject } });
-
-      setTimeout(() => {
-        reject();
-      }, timeout);
+      receiver = { resolve, reject };
+      this.receivers.push({ events, promise: receiver });
+      timer = setTimeout(reject, timeout);
     });
 
-    return promise;
+    return promise.finally(() => {
+      clearTimeout(timer);
+      const index = this.receivers.findIndex((item) => item.promise === receiver);
+      if (index !== -1) this.receivers.splice(index, 1);
+    });
   }
 
   public received<TEvent extends keyof TReceiveEvents>(
     event: TEvent | Array<TEvent>,
     succesful = true,
+    matchedEvent?: keyof TReceiveEvents,
   ): void {
     const events = event instanceof Array ? event : [event];
-    this.receivers.forEach((receiver, index) => {
+    this.receivers.forEach((receiver) => {
+      // A list shares one filter across its sockets. Settle just that list's other waits.
+      if (events.length === 0 && receiver.events === events) {
+        if (succesful && matchedEvent !== undefined) receiver.promise.resolve(matchedEvent);
+        else receiver.promise.reject();
+        return;
+      }
       for (const event of events) {
         if (receiver.events.includes(event)) {
           if (succesful) {
@@ -177,10 +187,9 @@ export class TypedWebSocket<TReceiveEvents, TSendEvents = TReceiveEvents> {
           } else {
             receiver.promise.reject();
           }
-          this.receivers.slice(index, 1);
+          return;
         }
       }
-      return false;
     });
   }
 
